@@ -51,7 +51,7 @@ importlib-metadata==8.0.0
     # via keyring
 iniconfig==2.0.0
     # via pytest
-isort==8.0.1
+isort==9.0.2
     # via -r requirements-dev.in
 jaraco-classes==3.4.0
     # via keyring
@@ -79,8 +79,10 @@ more-itertools==10.3.0
     #   jaraco-functools
 mypy==2.4.1
     # via -r requirements-dev.in
-mypy-extensions==1.0.0
-    # via mypy
+mypy-extensions==1.2.0
+    # via
+    #   isort
+    #   mypy
 nh3==0.2.18
     # via readme-renderer
 packaging==26.2
