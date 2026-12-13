@@ -173,30 +173,35 @@ class TokenList(T.List[Token]):
         return head_indexed
 
     def to_tree(self) -> 'TokenTree':
-        def _create_tree(
-            head_to_token_mapping: T.Dict[int, T.List[Token]], id_: int = 0,
-            seen: T.FrozenSet[int] = frozenset(),
-        ) -> T.List['TokenTree']:
-            trees = []
-            for child in head_to_token_mapping[id_]:
-                child_id = child["id"]
-                # A token whose ID already appears on the path from the root is
-                # its own ancestor (possible with duplicate IDs), so the walk
-                # would re-enter its own subtree forever.
-                if child_id in seen:
-                    raise ParseException("Found cyclic dependency, can't build tree")
-                trees.append(TokenTree(child, _create_tree(head_to_token_mapping, child_id, seen | {child_id})))
-            return trees
-
         head_indexed = self.head_to_token(self)
         if len(head_indexed[0]) > 1:
             # Introduce fake root node that multiple root nodes can have a single parent
             head_indexed[-1] = [Token(
                 [("id", 0), ("form", "_"), ("deprel", "root")]
             )]
-            root = _create_tree(head_indexed, -1)[0]
+            root_id = -1
         else:
-            root = _create_tree(head_indexed, 0)[0]
+            root_id = 0
+
+        # Build the tree depth-first with an explicit stack, so that input
+        # with a very deep (but non-cyclic) chain of heads does not recurse
+        # once per tree level and hit the interpreter recursion limit.
+        root_children: T.List[TokenTree] = []
+        stack: T.List[T.Tuple[int, T.FrozenSet[int], T.List[TokenTree]]] = [(root_id, frozenset(), root_children)]
+        while stack:
+            id_, seen, target = stack.pop()
+            for child in head_indexed[id_]:
+                child_id = child["id"]
+                # A token whose ID already appears on the path from the root is
+                # its own ancestor (possible with duplicate IDs), so the walk
+                # would re-enter its own subtree forever.
+                if child_id in seen:
+                    raise ParseException("Found cyclic dependency, can't build tree")
+                node = TokenTree(child, [])
+                target.append(node)
+                stack.append((child_id, seen | {child_id}, node.children))
+
+        root = root_children[0]
 
         root.set_metadata(self.metadata)
         return root
@@ -263,18 +268,18 @@ class TokenTree(object):
         return False
 
     def to_list(self):
-        def _to_list(root_token: TokenTree, token_list: T.List[Token] = []) -> T.List[Token]:
-            token_list.append(root_token.token)
-
-            for child_token in root_token.children:
-                _to_list(child_token, token_list)
-
-            return token_list
-
         if not self.token or "id" not in self.token:
             raise ParseException("Could not flatten tree; missing 'id' field.")
 
-        token_list = _to_list(self)
+        # Flatten depth-first with an explicit stack so deep trees don't hit
+        # the interpreter recursion limit.
+        token_list: T.List[Token] = []
+        stack: T.List[TokenTree] = [self]
+        while stack:
+            root_token = stack.pop()
+            token_list.append(root_token.token)
+            stack.extend(reversed(root_token.children))
+
         token_list = sorted(token_list, key=lambda t: t['id'])
         token_list = TokenList(token_list, self.metadata)
 
@@ -285,29 +290,33 @@ class TokenTree(object):
 
     def print_tree(self, depth: int = 0, indent: int = 4,
                    exclude_fields: T.Sequence[str] = DEFAULT_EXCLUDE_FIELDS) -> None:
-        if not self.token:
-            raise ParseException("Can't print, token is None.")
+        # Walk with an explicit stack so deep trees don't hit the interpreter
+        # recursion limit.
+        stack: T.List[T.Tuple[TokenTree, int]] = [(self, depth)]
+        while stack:
+            node, node_depth = stack.pop()
+            if not node.token:
+                raise ParseException("Can't print, token is None.")
 
-        if "deprel" not in self.token or "id" not in self.token:
-            raise ParseException("Can't print, token is missing either the id or deprel fields.")
+            if "deprel" not in node.token or "id" not in node.token:
+                raise ParseException("Can't print, token is missing either the id or deprel fields.")
 
-        relevant_data = self.token.copy()
-        for key in exclude_fields:
-            if key in relevant_data:
-                del relevant_data[key]
+            relevant_data = node.token.copy()
+            for key in exclude_fields:
+                if key in relevant_data:
+                    del relevant_data[key]
 
-        node_repr = ' '.join([
-            '{key}:{value}'.format(key=key, value=value)
-            for key, value in relevant_data.items()
-        ])
+            node_repr = ' '.join([
+                '{key}:{value}'.format(key=key, value=value)
+                for key, value in relevant_data.items()
+            ])
 
-        print(' ' * indent * depth + '(deprel:{deprel}) {node_repr} [{idx}]'.format(
-            deprel=self.token['deprel'],
-            node_repr=node_repr,
-            idx=self.token['id'],
-        ))
-        for child in self.children:
-            child.print_tree(depth=depth + 1, indent=indent, exclude_fields=exclude_fields)
+            print(' ' * indent * node_depth + '(deprel:{deprel}) {node_repr} [{idx}]'.format(
+                deprel=node.token['deprel'],
+                node_repr=node_repr,
+                idx=node.token['id'],
+            ))
+            stack.extend((child, node_depth + 1) for child in reversed(node.children))
 
 class SentenceList(T.List[TokenList]):
     def __init__(
