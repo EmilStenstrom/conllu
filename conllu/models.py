@@ -1,6 +1,6 @@
 import typing as T
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 
 from conllu.exceptions import ParseException
 from conllu.serializer import serialize
@@ -66,7 +66,8 @@ class TokenList(T.List[Token]):
         super(TokenList, self).__init__(tokens)
 
         self.metadata = metadata or Metadata()
-        self.default_fields = default_fields
+        # Both token insertion and serialization need to iterate over the same fields.
+        self.default_fields = tuple(default_fields) if isinstance(default_fields, Iterator) else default_fields
 
     def __repr__(self) -> str:
         tokens = ', '.join(str(token) for token in self)
