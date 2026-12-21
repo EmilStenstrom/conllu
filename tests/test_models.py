@@ -154,6 +154,30 @@ class TestTokenList(unittest.TestCase):
         sentence.append({"id": 2, "tag": "ADV"})
         self.assertEqual(sentence.serialize(), "1\tGo\t_\n2\t_\tADV\n\n")
 
+    def test_extend_preserves_legacy_pos_columns(self):
+        sentence = parse("1\tGo\tgo\tVERB\tVB\t_\t0\troot\t_\t_")[0]
+        fields = ["id", "form", "lemma", "upostag", "xpostag", "feats", "head", "deprel", "deps", "misc"]
+        row = "2\tnow\tnow\tADV\tRB\t_\t1\tadvmod\t_\t_"
+        legacy = parse(row, fields=fields)[0]
+        sentence.extend(legacy)
+
+        self.assertEqual(sentence.serialize().splitlines()[1], row)
+        token = parse(sentence.serialize())[0][1]
+        self.assertEqual((token["upos"], token["xpos"], token["head"], token["deprel"]), ("ADV", "RB", 1, "advmod"))
+
+    def test_append_uses_pos_aliases_without_adding_placeholders(self):
+        sentence = TokenList(default_fields=["id", "upostag", "xpostag"])
+        token = Token({"xpos": "VB", "id": 1, "upos": "VERB"})
+        sentence.append(token)
+
+        self.assertEqual(sentence.serialize(), "1\tVERB\tVB\n\n")
+        self.assertEqual(list(token), ["xpos", "id", "upos"])
+
+    def test_explicit_pos_columns_are_distinct(self):
+        sentence = TokenList(default_fields=["id", "upos", "xpos", "upostag", "xpostag"])
+        sentence.append({"id": 1, "upostag": "old", "xpos": "new"})
+        self.assertEqual(sentence.serialize(), "1\t_\tnew\told\t_\n\n")
+
     def test_insert(self):
         tokenlist = TokenList()
         tokenlist.insert(0, Token({"id": 1}))
