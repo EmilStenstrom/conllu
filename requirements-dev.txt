@@ -26,7 +26,7 @@ coverage==7.16.2
     # via -r requirements-dev.in
 cryptography==50.0.0
     # via secretstorage
-distlib==0.3.8
+distlib==0.4.5
     # via virtualenv
 docutils==0.23.1
     # via readme-renderer
@@ -85,13 +85,14 @@ mypy-extensions==1.2.0
     #   mypy
 nh3==0.2.18
     # via readme-renderer
-packaging==26.2
+packaging==26.4
     # via
     #   build
     #   pyproject-api
     #   pytest
     #   tox
     #   twine
+    #   virtualenv
     #   wheel
 pathspec==1.1.1
     # via mypy
@@ -99,7 +100,6 @@ pip-tools==7.7.0
     # via -r requirements-dev.in
 platformdirs==4.10.0
     # via
-    #   python-discovery
     #   tox
     #   virtualenv
 pluggy==1.6.0
@@ -125,7 +125,7 @@ pyproject-hooks==1.1.0
     #   pip-tools
 pytest==9.2.0
     # via -r requirements-dev.in
-python-discovery==1.4.4
+python-discovery==1.9.15
     # via
     #   tox
     #   virtualenv
@@ -158,7 +158,7 @@ tox==4.65.0
     # via -r requirements-dev.in
 twine==7.0.0
     # via -r requirements-dev.in
-typing-extensions==4.15.0
+typing-extensions==4.16.0
     # via
     #   cryptography
     #   exceptiongroup
@@ -171,7 +171,7 @@ urllib3==2.8.0
     #   id
     #   requests
     #   twine
-virtualenv==21.6.1
+virtualenv==21.14.13
     # via tox
 wheel==0.48.0
     # via
