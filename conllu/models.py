@@ -1,6 +1,6 @@
 import typing as T
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 
 from conllu.exceptions import ParseException
 from conllu.serializer import serialize
@@ -66,7 +66,8 @@ class TokenList(T.List[Token]):
         super(TokenList, self).__init__(tokens)
 
         self.metadata = metadata or Metadata()
-        self.default_fields = default_fields
+        # Both token insertion and serialization need to iterate over the same fields.
+        self.default_fields = tuple(default_fields) if isinstance(default_fields, Iterator) else default_fields
 
     def __repr__(self) -> str:
         tokens = ', '.join(str(token) for token in self)
@@ -102,14 +103,23 @@ class TokenList(T.List[Token]):
         super(TokenList, self).extend(iterable)
         self.metadata.update(iterable.metadata)
 
+    def _field_keys(self, token: Token) -> T.Iterator[str]:
+        fields = self.default_fields or ()
+        for field in fields:
+            alias = Token.MAPPING.get(field, field)
+            # A schema that declares both spellings gives them separate columns.
+            if field not in token and alias in token and alias not in fields:
+                yield alias
+            else:
+                yield field
+
     def _dict_to_token_and_set_defaults(self, token: T.Union[dict, Token]) -> Token:
         if not isinstance(token, Token):
             token = Token(token)
 
-        if self.default_fields:
-            for field in self.default_fields:
-                if field not in token:
-                    token[field] = "_"
+        for field in self._field_keys(token):
+            if field not in token:
+                token[field] = "_"
 
         return token
 
