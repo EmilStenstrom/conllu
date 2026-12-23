@@ -92,7 +92,7 @@ class TokenList(T.List[Token]):
 
     def copy(self) -> 'TokenList':
         tokens_copy = super().copy()
-        return TokenList(tokens_copy, self.metadata, self.default_fields)
+        return TokenList(tokens_copy, Metadata(self.metadata), self.default_fields)
 
     def extend(self, iterable: T.Union['TokenList', T.Iterable[Token]]) -> None:
         if not hasattr(self, "metadata"):
@@ -213,7 +213,8 @@ class TokenList(T.List[Token]):
                     if traverse_dict(token, query) == value:
                         filtered_tokens.append(token)
 
-            tokens[:] = filtered_tokens
+            # Not tokens[:] = ..., that adds missing default fields to the tokens, which self shares
+            tokens = TokenList(filtered_tokens, tokens.metadata, tokens.default_fields)
 
         return tokens
 
@@ -354,7 +355,7 @@ class SentenceList(T.List[TokenList]):
         if isinstance(key, slice):
             return SentenceList(
                 sentences=super(SentenceList, self).__getitem__(key),
-                metadata=self.metadata
+                metadata=Metadata(self.metadata)
             )
         else:
             return super(SentenceList, self).__getitem__(key)
@@ -365,7 +366,7 @@ class SentenceList(T.List[TokenList]):
 
     def copy(self) -> 'SentenceList':
         sentences_copy = super().copy()
-        return SentenceList(sentences_copy, self.metadata)
+        return SentenceList(sentences_copy, Metadata(self.metadata))
 
     def extend(self, iterable: T.Union['SentenceList', T.Iterable[TokenList]]) -> None:
         if not hasattr(self, "metadata"):

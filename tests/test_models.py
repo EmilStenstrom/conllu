@@ -88,6 +88,13 @@ class TestTokenList(unittest.TestCase):
         self.assertIsNot(tokenlist1, tokenlist2)
         self.assertEqual(tokenlist1, tokenlist2)
 
+    def test_copy_does_not_share_metadata(self):
+        tokenlist1 = TokenList([{"id": 1}], {"meta": "data"})
+        tokenlist2 = tokenlist1.copy()
+        tokenlist2.extend(TokenList([{"id": 2}], {"meta": "other"}))
+        self.assertEqual(tokenlist1.metadata, {"meta": "data"})
+        self.assertEqual(tokenlist2.metadata, {"meta": "other"})
+
     def test_extend_tokenlist_no_metadata_with_list(self):
         tokenlist1 = TokenList([{"id": 1}, {"id": 2}, {"id": 3}])
         tokenlist2 = [{"id": 4}, {"id": 5}, {"id": 6}]
@@ -358,6 +365,18 @@ class TestFilter(unittest.TestCase):
             tokenlist.metadata,
         )
 
+    def test_filtering_does_not_change_the_original(self):
+        tokenlist = TokenList(
+            [{"id": 1, "form": "a"}, {"id": 2, "form": "dog"}],
+            {"meta": "data"},
+            default_fields=["id", "form", "lemma"],
+        )
+        filtered = tokenlist.filter(form="dog")
+        filtered.metadata["meta"] = "other"
+        self.assertEqual(filtered, TokenList([{"id": 2, "form": "dog"}], {"meta": "other"}))
+        self.assertEqual(tokenlist, TokenList([{"id": 1, "form": "a"}, {"id": 2, "form": "dog"}], {"meta": "data"}))
+        self.assertEqual(filtered.default_fields, ["id", "form", "lemma"])
+
     def test_and_filtering(self):
         tokenlist = TokenList([
             {"id": 1, "form": "a", "field": "x"},
@@ -625,6 +644,13 @@ class TestSentenceList(unittest.TestCase):
         sentences2 = sentences.copy()
         self.assertNotEqual(id(sentences), id(sentences2))
         self.assertEqual(sentences, sentences2)
+
+    def test_copy_and_slice_do_not_share_metadata(self):
+        sentences = SentenceList([TokenList([{"id": 1}])], metadata={"a": 1})
+        for sentences2 in (sentences.copy(), sentences[:]):
+            sentences2.extend(SentenceList([TokenList([{"id": 2}])], metadata={"a": 2}))
+            self.assertEqual(sentences2.metadata, {"a": 2})
+            self.assertEqual(sentences.metadata, {"a": 1})
 
     def test_extend(self):
         sentences = SentenceList([TokenList([{"id": 1}])], metadata={"a": 1})
