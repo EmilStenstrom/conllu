@@ -58,8 +58,11 @@ def serialize(tokenlist: 'TokenList') -> str:
     for token_data in tokenlist:
         values = token_data.values()
         if fields and tuple(token_data) != fields:
-            # Respect this list's column order without changing a shared token or padding short rows.
-            ordered = {key: token_data[key] for key in tokenlist._field_keys(token_data) if key in token_data}
+            # Fill gaps before populated columns, but preserve short rows.
+            keys = list(tokenlist._field_keys(token_data))
+            while keys and keys[-1] not in token_data:
+                keys.pop()
+            ordered = {key: token_data[key] if key in token_data else "_" for key in keys}
             ordered.update(token_data)
             values = ordered.values()
         line = '\t'.join(serialize_field(val) for val in values)

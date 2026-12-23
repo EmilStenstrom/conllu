@@ -135,6 +135,11 @@ class TestTokenList(unittest.TestCase):
 
         self.assertEqual(sentence.serialize().splitlines()[1], "2\tnow\t_\t_\t_\t_\t1\tadvmod\t_\t_")
 
+    def test_extend_preserves_internal_gaps_and_short_rows(self):
+        sentence = parse("1\tGo")[0]
+        sentence.extend([{"id": 2, "form": "now", "head": 1, "deprel": "advmod"}])
+        self.assertEqual(sentence.serialize(), "1\tGo\n2\tnow\t_\t_\t_\t_\t1\tadvmod\n\n")
+
     def test_insert_preserves_custom_column_order(self):
         sentence = TokenList(default_fields=["id", "form", "tag"])
         token = Token({"tag": "VERB", "id": 1})
