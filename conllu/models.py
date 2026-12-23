@@ -217,37 +217,28 @@ class TokenList(T.List[Token]):
         return root
 
     def filter(self, **kwargs: T.Any) -> 'TokenList':
-        tokens = self.copy()
+        tokens = list(self)
 
         for query, value in kwargs.items():
             filtered_tokens = []
             for token in tokens:
-                if callable(value) and value(traverse_dict(token, query)) is True:
+                field = traverse_dict(token, query)
+                if (callable(value) and value(field) is True) or field == value:
                     filtered_tokens.append(token)
-                else:
-                    if traverse_dict(token, query) == value:
-                        filtered_tokens.append(token)
 
-            # Not tokens[:] = ..., that adds missing default fields to the tokens, which self shares
-            tokens = TokenList(filtered_tokens, tokens.metadata, tokens.default_fields)
+            tokens = filtered_tokens
 
-        return tokens
+        return TokenList(tokens, Metadata(self.metadata), self.default_fields)
 
 
 def traverse_dict(obj: T.Mapping[str, T.Any], query: str) -> T.Any:
-    """
-        Get elements inside a nested dict, based on a dict query. The query is defined by a
-        string separated by '__'. traverse_dict(foo, 'a__b__c') is roughly equivalent to foo[a][b][c] but
-        will short circuit to return None if something on the query is None.
-    """
-    query_split = query.split('__')
-
-    cur_obj: T.Any = obj
-    for name in query_split:
-        if not isinstance(cur_obj, Mapping):
+    """Follow a __-separated path, returning None for missing keys or non-mapping parents."""
+    current: T.Any = obj
+    for name in query.split("__"):
+        if not isinstance(current, Mapping):
             return None
-        cur_obj = cur_obj.get(name, None)
-    return cur_obj
+        current = current.get(name)
+    return current
 
 
 class TokenTree(object):
@@ -279,15 +270,7 @@ class TokenTree(object):
         if not self.token or "id" not in self.token:
             raise ParseException("Could not flatten tree; missing 'id' field.")
 
-        # Flatten depth-first with an explicit stack so deep trees don't hit
-        # the interpreter recursion limit.
-        token_list: T.List[Token] = []
-        stack: T.List[TokenTree] = [self]
-        while stack:
-            root_token = stack.pop()
-            token_list.append(root_token.token)
-            stack.extend(reversed(root_token.children))
-
+        token_list = [node.token for node, _ in self._walk()]
         token_list = sorted(token_list, key=lambda t: t['id'])
         token_list = TokenList(token_list, self.metadata)
 
@@ -298,11 +281,7 @@ class TokenTree(object):
 
     def print_tree(self, depth: int = 0, indent: int = 4,
                    exclude_fields: T.Sequence[str] = DEFAULT_EXCLUDE_FIELDS) -> None:
-        # Walk with an explicit stack so deep trees don't hit the interpreter
-        # recursion limit.
-        stack: T.List[T.Tuple[TokenTree, int]] = [(self, depth)]
-        while stack:
-            node, node_depth = stack.pop()
+        for node, node_depth in self._walk(depth):
             if not node.token:
                 raise ParseException("Can't print, token is None.")
 
@@ -324,6 +303,12 @@ class TokenTree(object):
                 node_repr=node_repr,
                 idx=node.token['id'],
             ))
+
+    def _walk(self, depth: int = 0) -> T.Iterator[T.Tuple['TokenTree', int]]:
+        stack: T.List[T.Tuple[TokenTree, int]] = [(self, depth)]
+        while stack:
+            node, node_depth = stack.pop()
+            yield node, node_depth
             stack.extend((child, node_depth + 1) for child in reversed(node.children))
 
 class SentenceList(T.List[TokenList]):
