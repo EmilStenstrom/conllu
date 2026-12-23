@@ -805,3 +805,33 @@ class TestSentenceGenerator(unittest.TestCase):
 
         self.assertEqual(list(SentenceGenerator(two_sentences())), [tokenlist1, tokenlist2])
         self.assertEqual(next(SentenceGenerator(two_sentences())), tokenlist1)
+
+
+class TestDeepTrees(unittest.TestCase):
+    def _deep_chain(self, count: int) -> TokenList:
+        return TokenList([
+            Token([("id", i), ("form", f"w{i}"), ("head", i - 1), ("deprel", "dep")])
+            for i in range(1, count + 1)
+        ])
+
+    def test_to_tree_handles_deep_chains(self):
+        # A long chain of heads recursed once per level before; 1200 tokens
+        # blew past the default interpreter recursion limit (#156).
+        tree = self._deep_chain(1200).to_tree()
+        self.assertEqual(tree.token["id"], 1)
+        flat = tree.to_list()
+        self.assertEqual(len(flat), 1200)
+
+    def test_to_tree_handles_deep_chains_with_multiple_roots(self):
+        tokenlist = self._deep_chain(1200)
+        tokenlist.append(Token([("id", 1201), ("form", "r2"), ("head", 0), ("deprel", "root")]))
+        tree = tokenlist.to_tree()
+        # The fake root is the parent of both real roots.
+        self.assertEqual(tree.token["id"], 0)
+        # The fake root is itself a token in the flattened list.
+        self.assertEqual(len(tree.to_list()), 1202)
+
+    def test_print_tree_handles_deep_chains(self):
+        tree = self._deep_chain(1200).to_tree()
+        result = capture_print(tree.print_tree)
+        self.assertEqual(len(result.strip().split("\n")), 1200)
