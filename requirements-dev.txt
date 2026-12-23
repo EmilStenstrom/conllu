@@ -8,7 +8,7 @@ ast-serialize==0.13.1
     # via mypy
 backports-tarfile==1.2.0
     # via jaraco-context
-build==1.2.1
+build==1.6.1
     # via
     #   -r requirements-dev.in
     #   pip-tools
