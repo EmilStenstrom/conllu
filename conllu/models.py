@@ -218,8 +218,7 @@ class TokenList(T.List[Token]):
         return tokens
 
 
-_T = T.TypeVar("_T")
-def traverse_dict(obj: T.Mapping[str, _T], query: str) -> T.Optional[_T]:
+def traverse_dict(obj: T.Mapping[str, T.Any], query: str) -> T.Any:
     """
         Get elements inside a nested dict, based on a dict query. The query is defined by a
         string separated by '__'. traverse_dict(foo, 'a__b__c') is roughly equivalent to foo[a][b][c] but
@@ -227,13 +226,11 @@ def traverse_dict(obj: T.Mapping[str, _T], query: str) -> T.Optional[_T]:
     """
     query_split = query.split('__')
 
-    cur_obj: T.Optional[T.Union[_T, T.Mapping[str, _T]]] = obj
+    cur_obj: T.Any = obj
     for name in query_split:
-        assert isinstance(cur_obj, Mapping)  # help mypy
-        cur_obj = cur_obj.get(name, None)
-        if cur_obj is None:
+        if not isinstance(cur_obj, Mapping):
             return None
-    assert not isinstance(cur_obj, Mapping)  # help mypy
+        cur_obj = cur_obj.get(name, None)
     return cur_obj
 
 

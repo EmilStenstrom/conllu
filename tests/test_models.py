@@ -481,6 +481,29 @@ class TestFilter(unittest.TestCase):
             ])
         )
 
+    def test_mapping_field_filtering(self):
+        tokenlist = TokenList([
+            Token({'id': 1, 'form': 'The', 'feats': {'Definite': 'Def'}}),
+            Token({'id': 2, 'form': 'dog', 'feats': None}),
+        ])
+
+        self.assertEqual(
+            tokenlist.filter(feats=None),
+            TokenList([Token({'id': 2, 'form': 'dog', 'feats': None})])
+        )
+        self.assertEqual(
+            tokenlist.filter(feats={'Definite': 'Def'}),
+            TokenList([Token({'id': 1, 'form': 'The', 'feats': {'Definite': 'Def'}})])
+        )
+        self.assertEqual(
+            tokenlist.filter(feats=lambda x: x is not None and 'Definite' in x),
+            TokenList([Token({'id': 1, 'form': 'The', 'feats': {'Definite': 'Def'}})])
+        )
+        self.assertEqual(
+            tokenlist.filter(form__sub='x'),
+            TokenList([])
+        )
+
 
 class TestTokenTree(unittest.TestCase):
     def test_eq(self):
