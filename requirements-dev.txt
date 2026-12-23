@@ -9,7 +9,9 @@ ast-serialize==0.13.1
 backports-tarfile==1.2.0
     # via jaraco-context
 build==1.2.1
-    # via pip-tools
+    # via
+    #   -r requirements-dev.in
+    #   pip-tools
 cachetools==7.1.4
     # via tox
 certifi==2026.10.18
