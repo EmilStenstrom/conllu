@@ -333,6 +333,15 @@ class TestParseLine(unittest.TestCase):
             ('form', 'The'),
         ]))
 
+    def test_parse_line_tabs_keep_double_spaces(self):
+        line = "1\tNew  York\tNew  York\tPROPN"
+        self.assertEqual(parse_line(line, fields=DEFAULT_FIELDS), Token([
+            ('id', 1),
+            ('form', 'New  York'),
+            ('lemma', 'New  York'),
+            ('upos', 'PROPN'),
+        ]))
+
     def test_parse_custom_fieldparsers(self):
         line = "1\t2"
         custom_fieldparsers = {
