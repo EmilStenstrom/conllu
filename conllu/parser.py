@@ -94,8 +94,7 @@ def parse_line(line: str,
     if "upos" not in field_parsers and "upostag" in field_parsers:
         field_parsers["upos"] = field_parsers["upostag"]
 
-    # Two or more spaces only separate columns on lines without tabs, values
-    # in tab-separated lines may contain them.
+    # Only use spaces as separators when the line has no tabs.
     line_split = line.split("\t") if "\t" in line else re.split(r" {2,}", line)
 
     if len(line_split) == 1:
