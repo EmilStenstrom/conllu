@@ -1,3 +1,4 @@
+import copy
 import pickle
 import tempfile
 import unittest
@@ -95,6 +96,27 @@ class TestTokenList(unittest.TestCase):
         tokenlist2.extend(TokenList([{"id": 2}], {"meta": "other"}))
         self.assertEqual(tokenlist1.metadata, {"meta": "data"})
         self.assertEqual(tokenlist2.metadata, {"meta": "other"})
+
+    def test_copy_module_keeps_rows_with_fewer_columns(self):
+        data = "# text = The dog\n1\tThe\tthe\tDET\n2\tdog\tdog\tNOUN\n\n"
+        for copy_function in (copy.copy, copy.deepcopy):
+            with self.subTest(copy_function=copy_function.__name__):
+                tokenlist = parse(data)[0]
+                copied = copy_function(tokenlist)
+                self.assertIsNot(copied, tokenlist)
+                self.assertEqual(copied.serialize(), data)
+                self.assertEqual(tokenlist.serialize(), data)
+
+    def test_deepcopy_shares_nothing(self):
+        tokenlist1 = TokenList([{"id": 1, "feats": {"Case": "Nom"}}], {"meta": "data"}, ["id", "feats"])
+        tokenlist1.source = ["file"]
+        tokenlist2 = copy.deepcopy(tokenlist1)
+        tokenlist2[0]["feats"]["Case"] = "Acc"
+        tokenlist2.metadata["meta"] = "other"
+        tokenlist2.source.append("other")
+        self.assertEqual(tokenlist1, TokenList([{"id": 1, "feats": {"Case": "Nom"}}], {"meta": "data"}))
+        self.assertEqual(tokenlist1.source, ["file"])
+        self.assertEqual(tokenlist2.default_fields, ["id", "feats"])
 
     def test_extend_tokenlist_no_metadata_with_list(self):
         tokenlist1 = TokenList([{"id": 1}, {"id": 2}, {"id": 3}])

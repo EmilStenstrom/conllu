@@ -1,6 +1,7 @@
 import typing as T
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
+from copy import deepcopy
 
 from conllu.exceptions import ParseException
 from conllu.serializer import serialize
@@ -94,6 +95,21 @@ class TokenList(T.List[Token]):
     def copy(self) -> 'TokenList':
         tokens_copy = super().copy()
         return TokenList(tokens_copy, Metadata(self.metadata), self.default_fields)
+
+    # The copy module adds the tokens to the new list with append(), which would
+    # fill in the default fields that a token (from a short row) doesn't have.
+    def __copy__(self) -> 'TokenList':
+        copied = type(self).__new__(type(self))
+        super(TokenList, copied).extend(self)
+        copied.__dict__.update(self.__dict__)
+        return copied
+
+    def __deepcopy__(self, memo: T.Dict[int, T.Any]) -> 'TokenList':
+        copied = type(self).__new__(type(self))
+        memo[id(self)] = copied
+        super(TokenList, copied).extend(deepcopy(token, memo) for token in self)
+        copied.__dict__.update(deepcopy(self.__dict__, memo))
+        return copied
 
     def extend(self, iterable: T.Union['TokenList', T.Iterable[Token]]) -> None:
         if not hasattr(self, "metadata"):
