@@ -1,4 +1,5 @@
 import copy
+import copyreg
 import pickle
 import tempfile
 import unittest
@@ -168,6 +169,31 @@ class TestTokenList(unittest.TestCase):
                 self.assertEqual(copied.cache, {})
                 self.assertEqual(copied.default_fields, sentence.default_fields)
                 self.assertEqual(copied.serialize(), "1\n\n")
+
+    def test_copy_module_respects_custom_reductions(self):
+        class Shared(TokenList):
+            def __reduce__(self):
+                return "shared"
+
+        shared = Shared()
+        self.assertIs(copy.copy(shared), shared)
+        self.assertIs(copy.deepcopy(shared), shared)
+
+        class Registered(TokenList):
+            pass
+
+        # The registered factory creates the row and the fifth reduction
+        # element restores it by index, without a separate state dictionary.
+        def reduce_sentence(sentence):
+            return Registered, ([{}],), None, None, enumerate(sentence)
+
+        copyreg.pickle(Registered, reduce_sentence)
+        self.addCleanup(copyreg.dispatch_table.pop, Registered)
+        sentence = Registered([{"id": 1}])
+        self.assertIs(copy.copy(sentence)[0], sentence[0])
+        deep = copy.deepcopy(sentence)
+        self.assertEqual(deep, sentence)
+        self.assertIsNot(deep[0], sentence[0])
 
     def test_deepcopy_shares_nothing(self):
         tokenlist1 = TokenList([{"id": 1, "feats": {"Case": "Nom"}}], {"meta": "data"}, ["id", "feats"])

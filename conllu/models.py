@@ -1,3 +1,4 @@
+import copyreg
 import typing as T
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
@@ -96,19 +97,55 @@ class TokenList(T.List[Token]):
         tokens_copy = super().copy()
         return TokenList(tokens_copy, Metadata(self.metadata), self.default_fields)
 
-    # The copy module adds the tokens to the new list with append(), which would
-    # fill in the default fields that a token (from a short row) doesn't have.
     def __copy__(self) -> 'TokenList':
-        copied = type(self).__new__(type(self))
-        super(TokenList, copied).extend(self)
-        copied.__dict__.update(self.__dict__)
-        return copied
+        return self._copy_tokens(None)
 
     def __deepcopy__(self, memo: T.Dict[int, T.Any]) -> 'TokenList':
-        copied = type(self).__new__(type(self))
-        memo[id(self)] = copied
-        super(TokenList, copied).extend(deepcopy(token, memo) for token in self)
-        copied.__dict__.update(deepcopy(self.__dict__, memo))
+        return self._copy_tokens(memo)
+
+    def _copy_tokens(self, memo: T.Optional[T.Dict[int, T.Any]]) -> 'TokenList':
+        # Use the same reconstruction protocol as copy, including subclass
+        # construction and state hooks. Only row insertion needs to differ.
+        reducer = copyreg.dispatch_table.get(type(self))
+        reduction = reducer(self) if reducer is not None else self.__reduce_ex__(4)
+        if isinstance(reduction, str):
+            return self
+
+        return self._rebuild_copy(memo, *reduction)
+
+    def _rebuild_copy(
+        self,
+        memo: T.Optional[T.Dict[int, T.Any]],
+        factory: T.Callable[..., T.Any],
+        args: T.Tuple[T.Any, ...],
+        state: T.Any = None,
+        rows: T.Optional[T.Iterator[Token]] = None,
+        pairs: T.Optional[T.Iterator[T.Tuple[T.Any, T.Any]]] = None,
+    ) -> 'TokenList':
+        def clone(value: T.Any) -> T.Any:
+            return value if memo is None else deepcopy(value, memo)
+
+        copied = factory(*(clone(arg) for arg in args))
+        if memo is not None:
+            memo[id(self)] = copied
+
+        if state is not None:
+            state = clone(state)
+            if hasattr(copied, '__setstate__'):
+                copied.__setstate__(state)
+            else:
+                attrs, slots = state if isinstance(state, tuple) and len(state) == 2 else (state, None)
+                copied.__dict__.update(attrs or {})
+                for name, value in (slots or {}).items():
+                    setattr(copied, name, value)
+
+        # append() would insert missing fields into short rows, including
+        # the original tokens shared by a shallow copy.
+        if rows is not None:
+            list.extend(copied, rows if memo is None else (clone(row) for row in rows))
+        if pairs is not None:
+            for key, value in pairs:
+                copied[clone(key)] = clone(value)
         return copied
 
     def extend(self, iterable: T.Union['TokenList', T.Iterable[Token]]) -> None:
