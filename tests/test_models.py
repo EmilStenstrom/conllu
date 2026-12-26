@@ -1,3 +1,5 @@
+import copy
+import copyreg
 import pickle
 import tempfile
 import unittest
@@ -95,6 +97,114 @@ class TestTokenList(unittest.TestCase):
         tokenlist2.extend(TokenList([{"id": 2}], {"meta": "other"}))
         self.assertEqual(tokenlist1.metadata, {"meta": "data"})
         self.assertEqual(tokenlist2.metadata, {"meta": "other"})
+
+    def test_copy_module_keeps_rows_with_fewer_columns(self):
+        data = "# text = The dog\n1\tThe\tthe\tDET\n2\tdog\tdog\tNOUN\n\n"
+        for copy_function in (copy.copy, copy.deepcopy):
+            with self.subTest(copy_function=copy_function.__name__):
+                tokenlist = parse(data)[0]
+                copied = copy_function(tokenlist)
+                self.assertIsNot(copied, tokenlist)
+                self.assertEqual(copied.serialize(), data)
+                self.assertEqual(tokenlist.serialize(), data)
+
+    def test_copy_module_preserves_shared_references(self):
+        sentence = parse("1\tThe")[0]
+        sentence.extend([sentence[0]])
+        sentence.metadata["token"] = sentence[0]
+        sentence.parent = sentence
+
+        shallow = copy.copy(sentence)
+        self.assertIs(shallow[0], sentence[0])
+        self.assertIs(shallow.metadata, sentence.metadata)
+        self.assertIs(shallow.parent, sentence)
+
+        deep = copy.deepcopy(sentence)
+        self.assertIsNot(deep[0], sentence[0])
+        self.assertIs(deep[0], deep[1])
+        self.assertIs(deep[0], deep.metadata["token"])
+        self.assertIs(deep.parent, deep)
+
+    def test_copy_module_preserves_slots(self):
+        class Annotated(TokenList):
+            __slots__ = ("source",)
+
+        sentence = Annotated()
+        sentence.source = ["file"]
+        self.assertIs(copy.copy(sentence).source, sentence.source)
+        deep = copy.deepcopy(sentence)
+        self.assertIsInstance(deep, Annotated)
+        self.assertEqual(deep.source, sentence.source)
+        self.assertIsNot(deep.source, sentence.source)
+
+    def test_copy_module_respects_new_arguments(self):
+        class Named(TokenList):
+            def __new__(cls, tokens):
+                return list.__new__(cls)
+
+            def __getnewargs__(self):
+                return ([],)
+
+        sentence = Named([{"id": 1}])
+        for copier in (copy.copy, copy.deepcopy):
+            with self.subTest(copier=copier):
+                copied = copier(sentence)
+                self.assertIsInstance(copied, Named)
+                self.assertEqual(copied, sentence)
+
+    def test_copy_module_respects_state_hooks(self):
+        class Cached(TokenList):
+            def __getstate__(self):
+                return {k: v for k, v in vars(self).items() if k != "cache"}
+
+            def __setstate__(self, state):
+                vars(self).update(state)
+                self.cache = {}
+
+        sentence = Cached([{"id": 1}], default_fields=["id", "form"])
+        sentence.cache = {"old": True}
+        for copier in (copy.copy, copy.deepcopy):
+            with self.subTest(copier=copier):
+                copied = copier(sentence)
+                self.assertEqual(copied.cache, {})
+                self.assertEqual(copied.default_fields, sentence.default_fields)
+                self.assertEqual(copied.serialize(), "1\n\n")
+
+    def test_copy_module_respects_custom_reductions(self):
+        class Shared(TokenList):
+            def __reduce__(self):
+                return "shared"
+
+        shared = Shared()
+        self.assertIs(copy.copy(shared), shared)
+        self.assertIs(copy.deepcopy(shared), shared)
+
+        class Registered(TokenList):
+            pass
+
+        # The registered factory creates the row and the fifth reduction
+        # element restores it by index, without a separate state dictionary.
+        def reduce_sentence(sentence):
+            return Registered, ([{}],), None, None, enumerate(sentence)
+
+        copyreg.pickle(Registered, reduce_sentence)
+        self.addCleanup(copyreg.dispatch_table.pop, Registered)
+        sentence = Registered([{"id": 1}])
+        self.assertIs(copy.copy(sentence)[0], sentence[0])
+        deep = copy.deepcopy(sentence)
+        self.assertEqual(deep, sentence)
+        self.assertIsNot(deep[0], sentence[0])
+
+    def test_deepcopy_shares_nothing(self):
+        tokenlist1 = TokenList([{"id": 1, "feats": {"Case": "Nom"}}], {"meta": "data"}, ["id", "feats"])
+        tokenlist1.source = ["file"]
+        tokenlist2 = copy.deepcopy(tokenlist1)
+        tokenlist2[0]["feats"]["Case"] = "Acc"
+        tokenlist2.metadata["meta"] = "other"
+        tokenlist2.source.append("other")
+        self.assertEqual(tokenlist1, TokenList([{"id": 1, "feats": {"Case": "Nom"}}], {"meta": "data"}))
+        self.assertEqual(tokenlist1.source, ["file"])
+        self.assertEqual(tokenlist2.default_fields, ["id", "feats"])
 
     def test_extend_tokenlist_no_metadata_with_list(self):
         tokenlist1 = TokenList([{"id": 1}, {"id": 2}, {"id": 3}])
