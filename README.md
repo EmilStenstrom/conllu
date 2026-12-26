@@ -13,7 +13,7 @@
 
 ## Installation
 
-Note: As of conllu 5.0, Python 3.8 is required to install conllu. See [Notes on updating from 4.0 to 5.0](#notes-on-updating-from-40-to-50)
+Conllu requires Python 3.8 or later. CI tests Python 3.8 through 3.15.
 
 ```bash
 pip install conllu
