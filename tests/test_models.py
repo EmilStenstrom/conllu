@@ -107,6 +107,68 @@ class TestTokenList(unittest.TestCase):
                 self.assertEqual(copied.serialize(), data)
                 self.assertEqual(tokenlist.serialize(), data)
 
+    def test_copy_module_preserves_shared_references(self):
+        sentence = parse("1\tThe")[0]
+        sentence.extend([sentence[0]])
+        sentence.metadata["token"] = sentence[0]
+        sentence.parent = sentence
+
+        shallow = copy.copy(sentence)
+        self.assertIs(shallow[0], sentence[0])
+        self.assertIs(shallow.metadata, sentence.metadata)
+        self.assertIs(shallow.parent, sentence)
+
+        deep = copy.deepcopy(sentence)
+        self.assertIsNot(deep[0], sentence[0])
+        self.assertIs(deep[0], deep[1])
+        self.assertIs(deep[0], deep.metadata["token"])
+        self.assertIs(deep.parent, deep)
+
+    def test_copy_module_preserves_slots(self):
+        class Annotated(TokenList):
+            __slots__ = ("source",)
+
+        sentence = Annotated()
+        sentence.source = ["file"]
+        self.assertIs(copy.copy(sentence).source, sentence.source)
+        deep = copy.deepcopy(sentence)
+        self.assertIsInstance(deep, Annotated)
+        self.assertEqual(deep.source, sentence.source)
+        self.assertIsNot(deep.source, sentence.source)
+
+    def test_copy_module_respects_new_arguments(self):
+        class Named(TokenList):
+            def __new__(cls, tokens):
+                return list.__new__(cls)
+
+            def __getnewargs__(self):
+                return ([],)
+
+        sentence = Named([{"id": 1}])
+        for copier in (copy.copy, copy.deepcopy):
+            with self.subTest(copier=copier):
+                copied = copier(sentence)
+                self.assertIsInstance(copied, Named)
+                self.assertEqual(copied, sentence)
+
+    def test_copy_module_respects_state_hooks(self):
+        class Cached(TokenList):
+            def __getstate__(self):
+                return {k: v for k, v in vars(self).items() if k != "cache"}
+
+            def __setstate__(self, state):
+                vars(self).update(state)
+                self.cache = {}
+
+        sentence = Cached([{"id": 1}], default_fields=["id", "form"])
+        sentence.cache = {"old": True}
+        for copier in (copy.copy, copy.deepcopy):
+            with self.subTest(copier=copier):
+                copied = copier(sentence)
+                self.assertEqual(copied.cache, {})
+                self.assertEqual(copied.default_fields, sentence.default_fields)
+                self.assertEqual(copied.serialize(), "1\n\n")
+
     def test_deepcopy_shares_nothing(self):
         tokenlist1 = TokenList([{"id": 1, "feats": {"Case": "Nom"}}], {"meta": "data"}, ["id", "feats"])
         tokenlist1.source = ["file"]
