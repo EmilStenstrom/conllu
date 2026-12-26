@@ -37,6 +37,9 @@ def serialize_field(field: T.Any) -> str:
         return "".join([serialize_field(item) for item in field])
 
     if isinstance(field, list):
+        if not field:
+            return '_'
+
         if len(field[0]) != 2:
             raise ParseException("Can't serialize '{}', invalid format".format(field))
         return "|".join([serialize_field(value) + ":" + str(key) for key, value in field])

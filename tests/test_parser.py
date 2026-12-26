@@ -755,6 +755,10 @@ class TestSerializeField(unittest.TestCase):
         data = [("nsubj", 2), ("nmod", 1)]
         self.assertEqual(serialize_field(data), "2:nsubj|1:nmod")
 
+    def test_blank_list(self):
+        data = []
+        self.assertEqual(serialize_field(data), "_")
+
     def test_blank_dict(self):
         data = {}
         self.assertEqual(serialize_field(data), "_")
