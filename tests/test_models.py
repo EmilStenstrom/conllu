@@ -1,7 +1,6 @@
 import copy
 import copyreg
 import pickle
-import tempfile
 import unittest
 from textwrap import dedent
 
@@ -497,11 +496,7 @@ class TestSerialize(unittest.TestCase):
             {"id": 1, "form": "a", "field": "x"},
             {"id": 2, "form": "dog", "field": "x"},
         ], metadata={"text": "a dog"})
-        sink = tempfile.NamedTemporaryFile("wb", suffix=".pkl", delete=False)
-        pickle.dump(tokenlist, sink)
-        sink.close()
-        with open(sink.name, "rb") as source:
-            tokenlist_copy = pickle.load(source)
+        tokenlist_copy = pickle.loads(pickle.dumps(tokenlist))
         self.assertEqual(tokenlist, tokenlist_copy)
 
 class TestFilter(unittest.TestCase):

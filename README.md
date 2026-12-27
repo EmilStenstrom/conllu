@@ -123,14 +123,14 @@ The TokenList supports indexing, so you can get the first token, represented by 
 >>> sentence
 TokenList<The, quick, brown, fox, jumps, over, the, lazy, dog, ., metadata={text: "The quick brown fox jumps over the lazy dog."}>
 >>> sentence.filter(form="quick")
-TokenList<quick>
+TokenList<quick, metadata={text: "The quick brown fox jumps over the lazy dog."}>
 ```
 
 By using `filter(field1__field2=value)` you can filter based on subelements further down in a parsed token.
 
 ```python
 >>> sentence.filter(feats__Degree="Pos")
-TokenList<quick, brown, lazy>
+TokenList<quick, brown, lazy, metadata={text: "The quick brown fox jumps over the lazy dog."}>
 ```
 
 Filters can also be chained (meaning you can do `sentence.filter(...).filter(...)`), and filtering on multiple properties at the same time (`sentence.filter(field1=value1, field2=value2)`) means that ALL properties must match.

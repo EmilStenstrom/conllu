@@ -1,11 +1,7 @@
-import contextlib
 import doctest
-import os
 import re
-import tempfile
 from doctest import OutputChecker
 from pathlib import Path
-from unittest import mock
 
 
 class ReadmeOutputChecker(OutputChecker):
@@ -17,38 +13,12 @@ class ReadmeOutputChecker(OutputChecker):
 
         return OutputChecker.check_output(self, want, got, optionflags)
 
-@contextlib.contextmanager
-def temporary_chdir():
-    try:
-        old = os.getcwd()
-        with tempfile.TemporaryDirectory() as tempdir:
-            os.chdir(tempdir)
-            yield
-    finally:
-        os.chdir(old)
-
-def test_readme():
-    readme_file = Path("README.md")
-
-    # Copy contents of README, to remove ``` and run all code in one session
-    readme_data = ""
-    with open(readme_file, "r") as f:
-        for line in f:
-            if line == "```\n":
-                readme_data += "\n"
-            else:
-                readme_data += line
-
-    with temporary_chdir():
-        with mock.patch('doctest.OutputChecker', ReadmeOutputChecker):
-            doctest.run_docstring_examples(
-                readme_data,
-                globs={},
-                name=readme_file.name,
-                optionflags=(
-                    doctest.ELLIPSIS
-                    | doctest.NORMALIZE_WHITESPACE
-                    | doctest.FAIL_FAST
-                    | doctest.REPORT_NDIFF
-                ),
-            )
+def test_readme(tmp_path, monkeypatch):
+    readme = Path("README.md").read_text(encoding="utf-8").replace("\n```\n", "\n\n")
+    monkeypatch.chdir(tmp_path)
+    test = doctest.DocTestParser().get_doctest(readme, {}, "README", "README.md", 0)
+    runner = doctest.DocTestRunner(
+        checker=ReadmeOutputChecker(),
+        optionflags=doctest.ELLIPSIS | doctest.NORMALIZE_WHITESPACE | doctest.REPORT_NDIFF,
+    )
+    assert runner.run(test).failed == 0
