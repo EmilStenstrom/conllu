@@ -4,8 +4,8 @@ from textwrap import dedent
 
 from conllu.models import Token, TokenList
 from conllu.parser import (
-    DEFAULT_FIELDS, ParseException, head_to_token, parse_comment_line, parse_dict_value, parse_id_value,
-    parse_int_value, parse_line, parse_nullable_value, parse_paired_list_value, parse_sentences,
+    DEFAULT_FIELD_PARSERS, DEFAULT_FIELDS, ParseException, head_to_token, parse_comment_line, parse_dict_value,
+    parse_id_value, parse_int_value, parse_line, parse_nullable_value, parse_paired_list_value, parse_sentences,
     parse_token_and_metadata, serialize, serialize_field,
 )
 
@@ -219,6 +219,19 @@ class TestParseTokenAndMetadata(unittest.TestCase):
             Token([("id", '2'), ("backwards", "sirap paris")]),
         ])
 
+    def test_custom_field_parsers_for_aliases(self):
+        data = "1\tNOUN\tNN"
+
+        for parser_names in (("upostag", "xpostag"), ("upos", "xpos")):
+            for upos, xpos in (("upostag", "xpostag"), ("upos", "xpos")):
+                with self.subTest(parser_names=parser_names, fields=(upos, xpos)):
+                    tokenlist = parse_token_and_metadata(
+                        data,
+                        fields=("id", upos, xpos),
+                        field_parsers={name: lambda line, i: line[i].lower() for name in parser_names},
+                    )
+                    self.assertEqual(tokenlist[0], Token([("id", 1), (upos, "noun"), (xpos, "nn")]))
+
     def test_default_field_parsers_when_undefined(self):
         data = dedent("""\
             1\tfrom
@@ -360,6 +373,18 @@ class TestParseLine(unittest.TestCase):
                 ('id', "11111"),
             ])
         )
+
+    def test_parse_line_leaves_field_parsers_unchanged(self):
+        custom_fieldparsers = {
+            "xpos": lambda line, i: line[i] * 5,
+            "upostag": lambda line, i: line[i] * 5,
+        }
+        parse_line("1\t2", fields=["xpostag", "upos"], field_parsers=custom_fieldparsers)
+        self.assertEqual(sorted(custom_fieldparsers), ["upostag", "xpos"])
+
+        default_names = sorted(DEFAULT_FIELD_PARSERS)
+        parse_line("1\t2", fields=["id", "form"])
+        self.assertEqual(sorted(DEFAULT_FIELD_PARSERS), default_names)
 
     def test_parse_fieldparsers_alias_xupostag(self):
         line = "1\t2"

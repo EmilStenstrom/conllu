@@ -55,7 +55,11 @@ def parse_token_and_metadata(data: str, fields: T.Optional[T.Sequence[str]] = No
     if not field_parsers:
         field_parsers = DEFAULT_FIELD_PARSERS.copy()
     elif sorted(field_parsers.keys()) != sorted(fields):
-        new_field_parsers = DEFAULT_FIELD_PARSERS.copy()
+        # A parser given for an alias replaces the default parser of the field too
+        new_field_parsers = {
+            field: parser for field, parser in DEFAULT_FIELD_PARSERS.items()
+            if Token.MAPPING.get(field) not in field_parsers
+        }
         new_field_parsers.update(field_parsers)
         field_parsers = new_field_parsers
 
@@ -83,17 +87,6 @@ def parse_line(line: str,
     # Be backwards compatible if people called parse_line without field_parsers before
     field_parsers = field_parsers or DEFAULT_FIELD_PARSERS
 
-    # Support xpostag/upostag as aliases for xpos/upos (both ways)
-    if "xpostag" not in field_parsers and "xpos" in field_parsers:
-        field_parsers["xpostag"] = field_parsers["xpos"]
-    if "xpos" not in field_parsers and "xpostag" in field_parsers:
-        field_parsers["xpos"] = field_parsers["xpostag"]
-
-    if "upostag" not in field_parsers and "upos" in field_parsers:
-        field_parsers["upostag"] = field_parsers["upos"]
-    if "upos" not in field_parsers and "upostag" in field_parsers:
-        field_parsers["upos"] = field_parsers["upostag"]
-
     # Only use spaces as separators when the line has no tabs.
     line_split = line.split("\t") if "\t" in line else re.split(r" {2,}", line)
 
@@ -107,9 +100,11 @@ def parse_line(line: str,
         if i >= len(line_split):
             break
 
-        if field in field_parsers:
+        # Support xpostag/upostag as aliases for xpos/upos (both ways)
+        field_parser = field_parsers.get(field) or field_parsers.get(Token.MAPPING.get(field, field))
+        if field_parser:
             try:
-                value = field_parsers[field](line_split, i)
+                value = field_parser(line_split, i)
             except ParseException as e:
                 raise ParseException("Failed parsing field '{}': ".format(field) + str(e))
 
