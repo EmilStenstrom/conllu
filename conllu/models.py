@@ -312,10 +312,26 @@ class TokenTree(object):
             '>'
 
     def __eq__(self, other: T.Any) -> bool:
-        if isinstance(other, TokenTree):
-            return self.token == other.token and self.children == other.children \
-                and self.metadata == other.metadata
-        return False
+        if not isinstance(other, TokenTree):
+            return False
+
+        # Comparing the child lists directly recurses once per tree level.
+        stack: T.List[T.Tuple[TokenTree, TokenTree]] = [(self, other)]
+        # Manually assembled trees can share children or contain back edges.
+        compared: T.Set[T.Tuple[int, int]] = set()
+        while stack:
+            left, right = stack.pop()
+            if left is right:
+                continue
+            if left.token != right.token or left.metadata != right.metadata:
+                return False
+            if len(left.children) != len(right.children):
+                return False
+            pair = (id(left), id(right))
+            if left.children and pair not in compared:
+                compared.add(pair)
+                stack.extend(zip(left.children, right.children))
+        return True
 
     def to_list(self):
         if not self.token or "id" not in self.token:

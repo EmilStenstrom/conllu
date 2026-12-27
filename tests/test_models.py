@@ -713,7 +713,24 @@ class TestTokenTree(unittest.TestCase):
         self.assertNotEqual(tokentree1, tokentree2)
 
         tokentree2.children = [TokenTree(token={"id": 2}, children=[])]
+        self.assertEqual(tokentree1, tokentree1)
         self.assertEqual(tokentree1, tokentree2)
+
+    def test_eq_handles_back_edges_without_skipping_other_children(self):
+        left = TokenTree(Token(id=1), [])
+        right = TokenTree(Token(id=1), [])
+        left.children = [TokenTree(Token(id=2), []), left]
+        right.children = [TokenTree(Token(id=2), []), right]
+        self.assertEqual(left, right)
+        right.children[0].token["id"] = 3
+        self.assertNotEqual(left, right)
+
+    def test_eq_preserves_child_order(self):
+        first = TokenTree(token={"id": 1}, children=[])
+        second = TokenTree(token={"id": 2}, children=[])
+        left = TokenTree(token={"id": 3}, children=[first, second])
+        right = TokenTree(token={"id": 3}, children=[second, first])
+        self.assertNotEqual(left, right)
 
     def test_metadata(self):
         tree = TokenTree(token={"id": 1, "form": "hej"}, children=[])
@@ -945,6 +962,17 @@ class TestDeepTrees(unittest.TestCase):
         self.assertEqual(tree.token["id"], 1)
         flat = tree.to_list()
         self.assertEqual(len(flat), 1200)
+
+    def test_equality_handles_deep_chains(self):
+        left = self._deep_chain(1200).to_tree()
+        right = self._deep_chain(1200).to_tree()
+        self.assertEqual(left, right)
+
+        leaf = right
+        while leaf.children:
+            leaf = leaf.children[0]
+        leaf.set_metadata(Metadata(note="different"))
+        self.assertNotEqual(left, right)
 
     def test_to_tree_handles_deep_chains_with_multiple_roots(self):
         tokenlist = self._deep_chain(1200)
