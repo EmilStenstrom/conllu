@@ -807,6 +807,20 @@ class TestSerialize(unittest.TestCase):
         tokenlist = parse_token_and_metadata(data)
         self.assertEqual(serialize(tokenlist), data)
 
+    def test_zero_metadata(self):
+        tokenlist = TokenList([Token({"id": 1, "form": "Hej"})])
+        tokenlist.metadata["sent_id"] = 0
+        tokenlist.metadata["score"] = 0.0
+        serialized = serialize(tokenlist)
+        self.assertEqual(serialized, "# sent_id = 0\n# score = 0.0\n1\tHej\n\n")
+        self.assertEqual(parse_token_and_metadata(serialized).metadata, {"sent_id": "0", "score": "0.0"})
+
+    def test_empty_metadata_values(self):
+        tokenlist = TokenList([Token({"id": 1, "form": "Hej"})])
+        tokenlist.metadata["newdoc"] = None
+        tokenlist.metadata["newpar"] = ""
+        self.assertEqual(serialize(tokenlist), "# newdoc\n# newpar\n1\tHej\n\n")
+
     def test_non_str_metadata(self):
         data = dedent("""\
             # line_id = 128

@@ -51,7 +51,8 @@ def serialize(tokenlist: 'TokenList') -> str:
 
     if tokenlist.metadata:
         for key, value in tokenlist.metadata.items():
-            if value:
+            # Zero is a value too, like a sent_id that was set by counting from 0.
+            if value or value == 0:
                 line = f"# {key} = {value}"
             else:
                 line = f"# {key}"
