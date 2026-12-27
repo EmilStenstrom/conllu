@@ -385,6 +385,8 @@ That's much better! `field_parsers` specifies a mapping from a field name, to a 
 
 In our case, we return `line[i].split("|")`, which returns a list like we want.
 
+A custom parser for `xpostag` also applies to `xpos`, and vice versa. The same applies to `upostag` and `upos`. If you provide parsers for both spellings, each column uses its exact match.
+
 Let's look at the metadata in this example.
 
 ```text

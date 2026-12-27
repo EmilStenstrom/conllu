@@ -42,6 +42,15 @@ def parse_sentences(in_file: T.TextIO) -> T.Iterator[str]:
     if buf:
         yield "".join(buf).rstrip()
 
+def _with_aliases(parsers: T.Dict[str, _FieldParserType]) -> T.Dict[str, _FieldParserType]:
+    # Expand each layer separately so a custom alias beats a built-in parser,
+    # but two explicitly configured spellings keep their own parsers.
+    result = parsers.copy()
+    for field, alias in Token.MAPPING.items():
+        if field in parsers:
+            result.setdefault(alias, parsers[field])
+    return result
+
 def parse_token_and_metadata(data: str, fields: T.Optional[T.Sequence[str]] = None,
                              field_parsers: T.Optional[T.Dict[str, _FieldParserType]] = None,
                              metadata_parsers: T.Optional[T.Dict[str, _MetadataParserType]] = None
@@ -52,12 +61,9 @@ def parse_token_and_metadata(data: str, fields: T.Optional[T.Sequence[str]] = No
 
     fields = fields or DEFAULT_FIELDS
 
-    if not field_parsers:
-        field_parsers = DEFAULT_FIELD_PARSERS.copy()
-    elif sorted(field_parsers.keys()) != sorted(fields):
-        new_field_parsers = DEFAULT_FIELD_PARSERS.copy()
-        new_field_parsers.update(field_parsers)
-        field_parsers = new_field_parsers
+    parsers = _with_aliases(DEFAULT_FIELD_PARSERS)
+    if field_parsers:
+        parsers.update(_with_aliases(field_parsers))
 
     tokens = []
     metadata = Metadata()
@@ -73,27 +79,17 @@ def parse_token_and_metadata(data: str, fields: T.Optional[T.Sequence[str]] = No
             for key, value in pairs:
                 metadata[key] = value
         else:
-            tokens.append(parse_line(line, fields, field_parsers))
+            tokens.append(_parse_line(line, fields, parsers))
 
     return TokenList(tokens, metadata, default_fields=fields)
 
 def parse_line(line: str,
                fields: T.Sequence[str], field_parsers: T.Optional[T.Dict[str, _FieldParserType]] = None
                ) -> Token:
-    # Be backwards compatible if people called parse_line without field_parsers before
-    field_parsers = field_parsers or DEFAULT_FIELD_PARSERS
+    # Direct callers historically supply a complete replacement for the defaults.
+    return _parse_line(line, fields, _with_aliases(field_parsers or DEFAULT_FIELD_PARSERS))
 
-    # Support xpostag/upostag as aliases for xpos/upos (both ways)
-    if "xpostag" not in field_parsers and "xpos" in field_parsers:
-        field_parsers["xpostag"] = field_parsers["xpos"]
-    if "xpos" not in field_parsers and "xpostag" in field_parsers:
-        field_parsers["xpos"] = field_parsers["xpostag"]
-
-    if "upostag" not in field_parsers and "upos" in field_parsers:
-        field_parsers["upostag"] = field_parsers["upos"]
-    if "upos" not in field_parsers and "upostag" in field_parsers:
-        field_parsers["upos"] = field_parsers["upostag"]
-
+def _parse_line(line: str, fields: T.Sequence[str], field_parsers: T.Dict[str, _FieldParserType]) -> Token:
     # Only use spaces as separators when the line has no tabs.
     line_split = line.split("\t") if "\t" in line else re.split(r" {2,}", line)
 
@@ -107,9 +103,10 @@ def parse_line(line: str,
         if i >= len(line_split):
             break
 
-        if field in field_parsers:
+        field_parser = field_parsers.get(field)
+        if field_parser is not None:
             try:
-                value = field_parsers[field](line_split, i)
+                value = field_parser(line_split, i)
             except ParseException as e:
                 raise ParseException("Failed parsing field '{}': ".format(field) + str(e))
 
