@@ -237,36 +237,34 @@ class TokenList(T.List[Token]):
 
     def to_tree(self) -> 'TokenTree':
         head_indexed = self.head_to_token(self)
-        if len(head_indexed[0]) > 1:
-            # Introduce fake root node that multiple root nodes can have a single parent
-            head_indexed[-1] = [Token(
-                [("id", 0), ("form", "_"), ("deprel", "root")]
-            )]
-            root_id = -1
+        roots = head_indexed[0]
+        if len(roots) == 1:
+            token = roots[0]
         else:
-            root_id = 0
+            # Give multiple roots a single artificial parent.
+            token = Token(id=0, form="_", deprel="root")
 
-        # Build the tree depth-first with an explicit stack, so that input
-        # with a very deep (but non-cyclic) chain of heads does not recurse
-        # once per tree level and hit the interpreter recursion limit.
-        root_children: T.List[TokenTree] = []
-        stack: T.List[T.Tuple[int, T.FrozenSet[int], T.List[TokenTree]]] = [(root_id, frozenset(), root_children)]
+        root = TokenTree(token, [], self.metadata)
+        # Each iterator resumes at the next sibling when its child is done.
+        # Only IDs on the current path form cycles. Siblings may share an ID.
+        path = {token["id"]}
+        stack = [(root, iter(head_indexed[token["id"]]))]
         while stack:
-            id_, seen, target = stack.pop()
-            for child in head_indexed[id_]:
-                child_id = child["id"]
-                # A token whose ID already appears on the path from the root is
-                # its own ancestor (possible with duplicate IDs), so the walk
-                # would re-enter its own subtree forever.
-                if child_id in seen:
-                    raise ParseException("Found cyclic dependency, can't build tree")
-                node = TokenTree(child, [])
-                target.append(node)
-                stack.append((child_id, seen | {child_id}, node.children))
+            parent, children = stack[-1]
+            child = next(children, None)
+            if child is None:
+                path.remove(parent.token["id"])
+                stack.pop()
+                continue
 
-        root = root_children[0]
+            child_id = child["id"]
+            if child_id in path:
+                raise ParseException("Found cyclic dependency, can't build tree")
+            node = TokenTree(child, [])
+            parent.children.append(node)
+            path.add(child_id)
+            stack.append((node, iter(head_indexed[child_id])))
 
-        root.set_metadata(self.metadata)
         return root
 
     def filter(self, **kwargs: T.Any) -> 'TokenList':
