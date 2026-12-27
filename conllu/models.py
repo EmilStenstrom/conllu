@@ -323,7 +323,8 @@ class TokenTree(object):
         if not self.token or "id" not in self.token:
             raise ParseException("Could not flatten tree; missing 'id' field.")
 
-        token_list = [node.token for node, _ in self._walk()]
+        # Leave out the fake root that to_tree() adds above multiple root nodes
+        token_list = [node.token for node, _ in self._walk() if node.token.get("id") != 0]
         token_list = sorted(token_list, key=lambda t: t['id'])
         token_list = TokenList(token_list, self.metadata)
 

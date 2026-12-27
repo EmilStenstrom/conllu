@@ -763,6 +763,15 @@ class TestSerializeTree(unittest.TestCase):
             """)
         )
 
+    def test_multiple_root_nodes(self):
+        tokenlist = TokenList([
+            Token([("id", 1), ("form", "Yes"), ("head", 0), ("deprel", "root")]),
+            Token([("id", 2), ("form", "."), ("head", 0), ("deprel", "root")]),
+        ])
+        tree = tokenlist.to_tree()
+        self.assertEqual(tree.to_list(), tokenlist)
+        self.assertEqual(tree.serialize(), tokenlist.serialize())
+
 
 class TestPrintTree(unittest.TestCase):
     def test_print_empty_list(self):
@@ -943,8 +952,8 @@ class TestDeepTrees(unittest.TestCase):
         tree = tokenlist.to_tree()
         # The fake root is the parent of both real roots.
         self.assertEqual(tree.token["id"], 0)
-        # The fake root is itself a token in the flattened list.
-        self.assertEqual(len(tree.to_list()), 1202)
+        # The fake root is not a word, so it is left out of the flattened list.
+        self.assertEqual(len(tree.to_list()), 1201)
 
     def test_print_tree_handles_deep_chains(self):
         tree = self._deep_chain(1200).to_tree()
