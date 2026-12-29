@@ -152,7 +152,7 @@ class TokenList(T.List[Token]):
         if not hasattr(self, "metadata"):
             self.metadata = Metadata()
         if not isinstance(iterable, TokenList):
-            iterable = TokenList(iterable)
+            iterable = TokenList(iterable if isinstance(iterable, list) else list(iterable))
         super(TokenList, self).extend(iterable)
         self.metadata.update(iterable.metadata)
 
@@ -441,7 +441,7 @@ class SentenceList(T.List[TokenList]):
         if not hasattr(self, "metadata"):
             self.metadata = Metadata()
         if not isinstance(iterable, SentenceList):
-            iterable = SentenceList(iterable)
+            iterable = SentenceList(iterable if isinstance(iterable, list) else list(iterable))
 
         super(SentenceList, self).extend(iterable)
 

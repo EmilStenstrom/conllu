@@ -220,6 +220,11 @@ class TestTokenList(unittest.TestCase):
                                {"meta1": "data1", "meta2": "data2"})
         self.assertEqual(tokenlist4, tokenlist6)
 
+    def test_extend_with_token_generator(self):
+        sentence = TokenList([Token(id=1, form="one")], metadata={"sent_id": "a"})
+        sentence.extend(Token(id=i, form=word) for i, word in enumerate(["two", "three"], 2))
+        self.assertEqual(sentence.serialize(), "# sent_id = a\n1\tone\n2\ttwo\n3\tthree\n\n")
+
     def test_extend_with_dict_list(self):
         tokenlist = TokenList([{"id": 1}])
         tokenlist.extend([{"id": 2}, {"id": 3}])
@@ -833,6 +838,12 @@ class TestSentenceList(unittest.TestCase):
     def test_init_nonlist_raises(self):
         with self.assertRaises(ParseException):
             SentenceList((1, 2, 4))
+
+    def test_extend_with_tuple(self):
+        sentences = SentenceList(metadata={"source": "example"})
+        sentence = TokenList([Token(id=1, form="one")])
+        sentences.extend((sentence,))
+        self.assertEqual(sentences, SentenceList([sentence], metadata={"source": "example"}))
 
     def test_extend_with_no_metadata(self):
         sl = SentenceList([TokenList([{"id": 1}])])
