@@ -306,8 +306,10 @@ class TokenTree(object):
         self.metadata = metadata
 
     def __repr__(self) -> str:
+        # Custom column sets may leave out id or form, so only show what exists.
+        shown = ', '.join(f'{key}={self.token[key]}' for key in ('id', 'form') if key in self.token)
         return 'TokenTree<' + \
-            'token={id=' + str(self.token['id']) + ', form=' + str(self.token['form']) + '}, ' + \
+            'token={' + shown + '}, ' + \
             'children=' + ('[...]' if self.children else 'None') + \
             '>'
 
