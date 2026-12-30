@@ -40,9 +40,13 @@ def serialize_field(field: T.Any) -> str:
         if not field:
             return '_'
 
-        if len(field[0]) != 2:
-            raise ParseException("Can't serialize '{}', invalid format".format(field))
-        return "|".join([serialize_field(value) + ":" + str(key) for key, value in field])
+        pairs = []
+        for pair in field:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ParseException("Can't serialize '{}', invalid format".format(field))
+            key, value = pair
+            pairs.append(serialize_field(value) + ":" + str(key))
+        return "|".join(pairs)
 
     return "{}".format(field)
 

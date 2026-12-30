@@ -797,6 +797,11 @@ class TestSerializeField(unittest.TestCase):
         data = [("nsubj", 2), ("nmod", 1)]
         self.assertEqual(serialize_field(data), "2:nsubj|1:nmod")
 
+    def test_invalid_dependency_after_valid_pair(self):
+        for invalid in [("nmod",), ("nmod", 1, 3), "ab", None]:
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ParseException, "invalid format"):
+                serialize_field([("nsubj", 2), invalid])
+
     def test_blank_list(self):
         data = []
         self.assertEqual(serialize_field(data), "_")
