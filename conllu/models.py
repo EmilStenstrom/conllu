@@ -245,6 +245,7 @@ class TokenList(T.List[Token]):
             token = Token(id=0, form="_", deprel="root")
 
         root = TokenTree(token, [], self.metadata)
+        root._default_fields = self.default_fields
         # Each iterator resumes at the next sibling when its child is done.
         # Only IDs on the current path form cycles. Siblings may share an ID.
         path = {token["id"]}
@@ -261,6 +262,7 @@ class TokenList(T.List[Token]):
             if child_id in path:
                 raise ParseException("Found cyclic dependency, can't build tree")
             node = TokenTree(child, [])
+            node._default_fields = self.default_fields
             parent.children.append(node)
             path.add(child_id)
             stack.append((node, iter(head_indexed[child_id])))
@@ -296,6 +298,8 @@ class TokenTree(object):
     token: Token
     children: T.List['TokenTree']
     metadata: T.Optional[Metadata]
+    # A subtree can be serialized on its own, using the original column order.
+    _default_fields: T.Optional[T.Iterable[str]] = None
 
     def __init__(self, token: Token, children: T.List['TokenTree'], metadata: T.Optional[Metadata] = None):
         self.token = token
@@ -344,7 +348,7 @@ class TokenTree(object):
             if node.token["id"] != 0:
                 tokens.append(node.token)
 
-        return TokenList(sorted(tokens, key=lambda t: t['id']), self.metadata)
+        return TokenList(sorted(tokens, key=lambda t: t['id']), self.metadata, self._default_fields)
 
     def serialize(self) -> str:
         return serialize(self.to_list())
