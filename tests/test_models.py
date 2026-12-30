@@ -743,6 +743,12 @@ class TestTokenTree(unittest.TestCase):
 
 
 class TestSerializeTree(unittest.TestCase):
+    def test_missing_child_id(self):
+        child = TokenTree(token={"form": "a"}, children=[])
+        tree = TokenTree(token={"id": 2, "form": "dog"}, children=[child])
+        with self.assertRaisesRegex(ParseException, "missing 'id' field"):
+            tree.serialize()
+
     def test_missing_id(self):
         tree = TokenTree(token={"form": "hej"}, children=[])
         with self.assertRaises(ParseException):
