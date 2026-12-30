@@ -697,6 +697,17 @@ class TestFilter(unittest.TestCase):
 
 
 class TestTokenTree(unittest.TestCase):
+    def test_repr_without_form_column(self):
+        sentence = parse("1\t2\tdet\n2\t0\troot\n\n", fields=["id", "head", "deprel"])[0]
+        tree = sentence.to_tree()
+
+        self.assertEqual(repr(tree), "TokenTree<token={id=2}, children=[...]>")
+        self.assertEqual(repr(tree.children[0]), "TokenTree<token={id=1}, children=None>")
+
+    def test_repr_without_id_column(self):
+        tree = TokenTree(token=Token(form="dog"), children=[])
+        self.assertEqual(repr(tree), "TokenTree<token={form=dog}, children=None>")
+
     def test_eq(self):
         metadata = {"meta": "data"}
 
