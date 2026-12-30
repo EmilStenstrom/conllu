@@ -754,6 +754,21 @@ class TestTokenTree(unittest.TestCase):
 
 
 class TestSerializeTree(unittest.TestCase):
+    def test_tree_preserves_appended_token_columns(self):
+        sentence = parse("1\tGo\t_\t_\t_\t_\t0\troot")[0]
+        sentence.append({"id": 2, "form": "now", "head": 1, "deprel": "advmod"})
+
+        tree = sentence.to_tree()
+        self.assertEqual(tree.serialize(), sentence.serialize())
+        self.assertEqual(parse(tree.serialize())[0][1]["head"], 1)
+
+    def test_subtree_preserves_custom_columns(self):
+        sentence = parse("1\tGo\t0", fields=["id", "form", "head"])[0]
+        sentence.append({"head": 1, "id": 2, "form": "now"})
+
+        child = sentence.to_tree().children[0]
+        self.assertEqual(child.to_list().serialize(), "2\tnow\t1\n\n")
+
     def test_missing_child_id(self):
         child = TokenTree(token={"form": "a"}, children=[])
         tree = TokenTree(token={"id": 2, "form": "dog"}, children=[child])
